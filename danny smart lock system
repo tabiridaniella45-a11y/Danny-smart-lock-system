@@ -1,0 +1,98 @@
+#include "Arduino.h"
+#include "Buzzer.h"
+#include "LiquidCrystal_PCF8574.h"
+#include "Adafruit_NeoPixel.h"
+#include "PIR.h"
+#include "RFID.h"
+
+// Pin Definitions
+#define BUZZER_PIN_SIG 2
+#define LEDRGB_PIN_DIN 3
+#define PIR_PIN_SIG 4
+#define RFID_PIN_RST 5
+#define RFID_PIN_SDA 10
+
+// LCD
+#define LCD_ADDRESS 0x3F
+#define LCD_ROWS 2
+#define LCD_COLUMNS 16
+#define BACKLIGHT 255
+
+// RGB
+#define LedRGB_NUMOFLEDS 1
+
+// Objects
+Buzzer buzzer(BUZZER_PIN_SIG);
+LiquidCrystal_PCF8574 lcdI2C;
+Adafruit_NeoPixel LedRGB(LedRGB_NUMOFLEDS, LEDRGB_PIN_DIN);
+PIR pir(PIR_PIN_SIG);
+RFID rfid(RFID_PIN_SDA, RFID_PIN_RST);
+
+void setup() 
+{
+  Serial.begin(9600);
+
+  lcdI2C.begin(LCD_COLUMNS, LCD_ROWS, LCD_ADDRESS, BACKLIGHT);
+  lcdI2C.clear();
+
+  LedRGB.begin();
+  LedRGB.show();
+
+  rfid.init();
+
+  lcdI2C.print("System Ready");
+}
+
+void loop() 
+{
+
+  bool motion = pir.read();
+
+  if (motion) {
+
+    // Display welcome message
+    lcdI2C.clear();
+    lcdI2C.print("Welcome!");
+    delay(2000);
+
+    // Ask for RFID card
+    lcdI2C.clear();
+    lcdI2C.print("Scan Key Card");
+    lcdI2C.selectLine(2);
+    lcdI2C.print("to Access");
+
+    while(true) {
+
+      String tag = rfid.readTag();
+
+      if (tag != "") {
+
+        Serial.print("Card ID: ");
+        Serial.println(tag);
+
+        lcdI2C.clear();
+        lcdI2C.print("Access Granted");
+
+        // buzzer sound
+        buzzer.on();
+        delay(200);
+        buzzer.off();
+
+        // green LED
+        LedRGB.setPixelColor(0, LedRGB.Color(0,255,0));
+        LedRGB.show();
+
+        delay(3000);
+
+        LedRGB.setPixelColor(0, LedRGB.Color(0,0,0));
+        LedRGB.show();
+
+        lcdI2C.clear();
+        lcdI2C.print("System Ready");
+
+        break;
+      }
+    }
+  }
+
+}
